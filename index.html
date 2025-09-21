@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>University Timetable Tracker</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Tone.js CDN for audio synthesis -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Use Inter as the default font family */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom scrollbar for a cleaner look */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9; /* slate-100 */
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8; /* slate-400 */
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b; /* slate-500 */
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-6xl">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-slate-900">My University Timetable</h1>
+            <p class="text-slate-600 mt-2">Manage your lectures and never miss a class with automated alarms.</p>
+        </header>
+
+        <main class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Left Panel: Form and Controls -->
+            <div class="lg:col-span-1 bg-white p-6 rounded-2xl shadow-lg h-fit">
+                <!-- Add Lecture Form -->
+                <form id="add-lecture-form" class="space-y-4">
+                    <h2 class="text-xl font-semibold mb-4 border-b pb-2">Add New Lecture</h2>
+                    <div>
+                        <label for="course-name" class="block text-sm font-medium text-slate-700">Course Name</label>
+                        <input type="text" id="course-name" required class="mt-1 block w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm shadow-sm placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" placeholder="e.g., Quantum Physics">
+                    </div>
+                    <div>
+                        <label for="day-of-week" class="block text-sm font-medium text-slate-700">Day of the Week</label>
+                        <select id="day-of-week" required class="mt-1 block w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm shadow-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                            <option>Monday</option>
+                            <option>Tuesday</option>
+                            <option>Wednesday</option>
+                            <option>Thursday</option>
+                            <option>Friday</option>
+                            <option>Saturday</option>
+                            <option>Sunday</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="lecture-time" class="block text-sm font-medium text-slate-700">Time</label>
+                        <input type="time" id="lecture-time" required class="mt-1 block w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm shadow-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <button type="submit" class="w-full bg-indigo-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors duration-200">
+                        Add Lecture
+                    </button>
+                </form>
+
+                <!-- Alarm Controls -->
+                <div class="mt-8 pt-6 border-t border-slate-200">
+                    <h2 class="text-xl font-semibold mb-4">Alarm Settings</h2>
+                    <div class="flex items-center justify-between bg-slate-50 p-4 rounded-lg">
+                        <div>
+                            <span class="font-medium">Alarms</span>
+                            <span id="alarm-status-text" class="ml-2 text-sm font-bold text-slate-600">Off</span>
+                        </div>
+                        <div class="flex items-center space-x-4">
+                             <label for="alarm-toggle" class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" value="" id="alarm-toggle" class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-200 rounded-full peer peer-focus:ring-4 peer-focus:ring-indigo-300 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                            </label>
+                            <button id="alarm-toggle-button" class="text-sm font-semibold text-indigo-600 hover:text-indigo-800 transition-colors">Turn On</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Lecture List -->
+            <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-lg">
+                <h2 class="text-xl font-semibold mb-4 border-b pb-2">Scheduled Lectures</h2>
+                <div id="lecture-list" class="space-y-3 max-h-[60vh] overflow-y-auto pr-2">
+                    <!-- Lectures will be dynamically inserted here -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Alarm Modal -->
+    <div id="alarm-modal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full text-center transform transition-all scale-95 opacity-0" id="modal-content">
+            <div class="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-indigo-100 mb-4">
+                 <svg class="h-8 w-8 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900">Time for your lecture!</h3>
+            <p class="text-slate-600 mt-2">It's time for:</p>
+            <p id="modal-course-name" class="text-2xl font-semibold text-indigo-700 my-3"></p>
+            <p id="modal-lecture-details" class="text-sm text-slate-500"></p>
+            <button id="dismiss-alarm-button" class="mt-6 w-full bg-indigo-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors duration-200">
+                Dismiss
+            </button>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // DOM Elements
+            const addLectureForm = document.getElementById('add-lecture-form');
+            const courseNameInput = document.getElementById('course-name');
+            const dayOfWeekInput = document.getElementById('day-of-week');
+            const lectureTimeInput = document.getElementById('lecture-time');
+            const lectureList = document.getElementById('lecture-list');
+
+            const alarmToggle = document.getElementById('alarm-toggle');
+            const alarmToggleButton = document.getElementById('alarm-toggle-button');
+            const alarmStatusText = document.getElementById('alarm-status-text');
+
+            const alarmModal = document.getElementById('alarm-modal');
+            const modalContent = document.getElementById('modal-content');
+            const modalCourseName = document.getElementById('modal-course-name');
+            const modalLectureDetails = document.getElementById('modal-lecture-details');
+            const dismissAlarmButton = document.getElementById('dismiss-alarm-button');
+
+            // App State
+            let lectures = [];
+            let alarmsOn = false;
+            let alarmInterval;
+            let lastTriggeredTime = null;
+
+            // Tone.js Synth for alarm sound
+            const alarmSynth = new Tone.Synth({
+                oscillator: { type: 'sine' },
+                envelope: { attack: 0.1, decay: 0.2, sustain: 0.5, release: 1 },
+            }).toDestination();
+            
+            // --- DATA PERSISTENCE ---
+
+            /**
+             * Loads lectures and alarm state from localStorage.
+             * Handles potential data corruption by resetting to defaults.
+             */
+            function loadFromLocalStorage() {
+                try {
+                    const storedLectures = localStorage.getItem('timetable_lectures');
+                    const storedAlarmsOn = localStorage.getItem('timetable_alarmsOn');
+
+                    lectures = storedLectures ? JSON.parse(storedLectures) : [];
+                    alarmsOn = storedAlarmsOn ? JSON.parse(storedAlarmsOn) : false;
+
+                } catch (error) {
+                    console.error("Failed to parse localStorage data. Resetting to default.", error);
+                    lectures = [];
+                    alarmsOn = false;
+                    localStorage.removeItem('timetable_lectures');
+                    localStorage.removeItem('timetable_alarmsOn');
+                }
+            }
+
+            /**
+             * Saves the current lectures array to localStorage.
+             */
+            function saveLectures() {
+                localStorage.setItem('timetable_lectures', JSON.stringify(lectures));
+            }
+
+            /**
+             * Saves the current alarm state to localStorage.
+             */
+            function saveAlarmState() {
+                localStorage.setItem('timetable_alarmsOn', JSON.stringify(alarmsOn));
+            }
+
+
+            // --- UI RENDERING ---
+
+            /**
+             * Renders the list of lectures in the UI.
+             */
+            function renderLectures() {
+                lectureList.innerHTML = '';
+                if (lectures.length === 0) {
+                    lectureList.innerHTML = `<p class="text-slate-500 text-center py-4">No lectures scheduled yet. Add one to get started!</p>`;
+                    return;
+                }
+
+                // Sort lectures for consistent display
+                const sortedLectures = [...lectures].sort((a, b) => {
+                    const dayOrder = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+                    if (dayOrder.indexOf(a.day) !== dayOrder.indexOf(b.day)) {
+                        return dayOrder.indexOf(a.day) - dayOrder.indexOf(b.day);
+                    }
+                    return a.time.localeCompare(b.time);
+                });
+
+                sortedLectures.forEach(lecture => {
+                    const lectureEl = document.createElement('div');
+                    lectureEl.className = 'flex items-center justify-between bg-slate-50 p-4 rounded-lg border border-slate-200';
+                    lectureEl.innerHTML = `
+                        <div>
+                            <p class="font-semibold text-slate-800">${lecture.name}</p>
+                            <p class="text-sm text-slate-500">${lecture.day} at ${lecture.time}</p>
+                        </div>
+                        <button data-id="${lecture.id}" class="delete-btn text-red-500 hover:text-red-700 p-2 rounded-full hover:bg-red-100 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    `;
+                    lectureList.appendChild(lectureEl);
+                });
+            }
+
+            /**
+             * Updates the alarm controls (toggle, button, text) to reflect the current state.
+             */
+            function updateAlarmControlsUI() {
+                alarmToggle.checked = alarmsOn;
+                alarmStatusText.textContent = alarmsOn ? 'On' : 'Off';
+                alarmStatusText.className = `ml-2 text-sm font-bold ${alarmsOn ? 'text-green-600' : 'text-slate-600'}`;
+                alarmToggleButton.textContent = alarmsOn ? 'Turn Off' : 'Turn On';
+            }
+
+
+            // --- EVENT HANDLERS ---
+
+            /**
+             * Handles the form submission to add a new lecture.
+             * @param {Event} e - The form submission event.
+             */
+            function handleAddLecture(e) {
+                e.preventDefault();
+                const name = courseNameInput.value.trim();
+                const day = dayOfWeekInput.value;
+                const time = lectureTimeInput.value;
+
+                if (!name || !day || !time) {
+                    // Basic validation
+                    return;
+                }
+
+                const newLecture = {
+                    id: Date.now(),
+                    name,
+                    day,
+                    time
+                };
+
+                lectures.push(newLecture);
+                saveLectures();
+                renderLectures();
+                addLectureForm.reset();
+            }
+
+            /**
+             * Handles clicks on the lecture list, specifically for deleting lectures.
+             * @param {Event} e - The click event.
+             */
+            function handleDeleteLecture(e) {
+                const deleteButton = e.target.closest('.delete-btn');
+                if (deleteButton) {
+                    const lectureId = Number(deleteButton.dataset.id);
+                    lectures = lectures.filter(lecture => lecture.id !== lectureId);
+                    saveLectures();
+                    renderLectures();
+                }
+            }
+
+            /**
+             * Toggles the alarm state on/off.
+             */
+            async function toggleAlarms() {
+                // Initialize Tone.js on first user interaction
+                if (Tone.context.state !== 'running') {
+                    await Tone.start();
+                    console.log('Audio context started');
+                }
+                
+                alarmsOn = !alarmsOn;
+                saveAlarmState();
+                updateAlarmControlsUI();
+
+                if (alarmsOn) {
+                    startAlarmChecker();
+                } else {
+                    stopAlarmChecker();
+                }
+            }
+
+
+            // --- ALARM LOGIC ---
+
+            /**
+             * Starts the interval to check for upcoming lectures.
+             */
+            function startAlarmChecker() {
+                if (!alarmInterval) {
+                    console.log('Alarm checker started.');
+                    alarmInterval = setInterval(checkAlarms, 1000); // Check every second
+                }
+            }
+
+            /**
+             * Stops the alarm checking interval.
+             */
+            function stopAlarmChecker() {
+                if (alarmInterval) {
+                    console.log('Alarm checker stopped.');
+                    clearInterval(alarmInterval);
+                    alarmInterval = null;
+                }
+            }
+
+            /**
+             * Checks if any scheduled lecture matches the current time.
+             */
+            function checkAlarms() {
+                if (!alarmsOn) return;
+                
+                const now = new Date();
+                const currentDay = now.toLocaleDateString('en-US', { weekday: 'long' });
+                const currentTime = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+                if (currentTime === lastTriggeredTime) {
+                    // Avoid re-triggering for the same minute
+                    return;
+                }
+
+                const dueLecture = lectures.find(lecture => lecture.day === currentDay && lecture.time === currentTime);
+
+                if (dueLecture) {
+                    lastTriggeredTime = currentTime;
+                    triggerAlarm(dueLecture);
+                }
+            }
+            
+            /**
+             * Triggers the alarm sound and shows the modal.
+             * @param {object} lecture - The lecture object that is due.
+             */
+            function triggerAlarm(lecture) {
+                console.log(`Alarm triggered for: ${lecture.name}`);
+                
+                // Play a simple alarm sound
+                alarmSynth.triggerAttackRelease("C5", "0.5s", Tone.now());
+                alarmSynth.triggerAttackRelease("G5", "0.5s", Tone.now() + 0.5);
+                alarmSynth.triggerAttackRelease("C5", "0.5s", Tone.now() + 1);
+
+                // Populate and show modal
+                modalCourseName.textContent = lecture.name;
+                modalLectureDetails.textContent = `${lecture.day} at ${lecture.time}`;
+                alarmModal.classList.remove('hidden');
+                setTimeout(() => {
+                    modalContent.classList.remove('scale-95', 'opacity-0');
+                }, 50); // Small delay for transition
+            }
+            
+            /**
+             * Dismisses the alarm modal and stops the sound.
+             */
+            function dismissAlarm() {
+                modalContent.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                   alarmModal.classList.add('hidden');
+                }, 200); // Wait for transition to finish
+                
+                // You can add logic here to stop a looping sound if you implement one
+                // For a one-shot sound, this isn't strictly necessary.
+                Tone.Transport.stop();
+            }
+
+            // --- INITIALIZATION ---
+            
+            function init() {
+                // Load data
+                loadFromLocalStorage();
+                
+                // Render UI
+                renderLectures();
+                updateAlarmControlsUI();
+
+                // Set up event listeners
+                addLectureForm.addEventListener('submit', handleAddLecture);
+                lectureList.addEventListener('click', handleDeleteLecture);
+                alarmToggle.addEventListener('change', toggleAlarms);
+                alarmToggleButton.addEventListener('click', toggleAlarms);
+                dismissAlarmButton.addEventListener('click', dismissAlarm);
+                
+                // Start alarm checker if it was on
+                if (alarmsOn) {
+                    startAlarmChecker();
+                }
+            }
+
+            init();
+        });
+    </script>
+</body>
+</html>
